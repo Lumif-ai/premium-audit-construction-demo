@@ -166,6 +166,7 @@ body{margin:0;background:var(--surface-warm);color:var(--text-heading);font-fami
     <div class="controls">
       <span class="count" id="count">1 / 30</span>
       <button class="btn on" id="narrationToggle" type="button" data-wt="narration-toggle">Narration on</button>
+      <button class="btn" id="autoToggle" type="button" data-wt="auto-toggle" title="Off: the tour waits for Next or the arrow keys">Auto-play off</button>
       <button class="btn" id="restartBtn" type="button" data-wt="restart">Restart</button>
     </div>
   </header>
@@ -324,7 +325,11 @@ function place(k){
   else { tail.style.top = (bh - 6) + 'px'; tail.style.left = clampNum(cx - bx - 6, 12, bw - 24) + 'px'; }
 }
 
+// Manual by default: a step waits for Next or the arrow keys. Auto-play moves on after the narration.
+var autoOn = false;
+var autoToggle = document.getElementById('autoToggle');
 function holdFor(seconds){
+  if (!autoOn) { progress.style.transition = 'none'; progress.style.width = '0%'; return; }
   var ms = Math.max(1200, seconds * 1000);
   progress.style.transition = 'none';
   progress.style.width = '0%';
@@ -370,7 +375,7 @@ function goTo(k){
     audioEl.ontimeupdate = function(){
       if (audioEl && audioEl.duration) progress.style.width = (audioEl.currentTime / audioEl.duration * 100) + '%';
     };
-    audioEl.onended = function(){ if (index < STEPS.length - 1) { cancelPending(); goTo(index + 1); } };
+    audioEl.onended = function(){ if (autoOn && index < STEPS.length - 1) { cancelPending(); goTo(index + 1); } };
     audioEl.play().catch(function(){ holdFor(s.seconds); });
   } else {
     holdFor(s.seconds);
@@ -387,6 +392,16 @@ restartBtn.addEventListener('click', function(){
   bubble.classList.remove('show');
   index = 0;
   goTo(0);
+});
+
+autoToggle.addEventListener('click', function(){
+  autoOn = !autoOn;
+  autoToggle.classList.toggle('on', autoOn);
+  autoToggle.textContent = autoOn ? 'Auto-play on' : 'Auto-play off';
+  if (!started) return;
+  if (!autoOn) { clearTimeout(timer); progress.style.transition = 'none'; progress.style.width = '0%'; }
+  else if (!narrationOn) holdFor(STEPS[index].seconds);
+  else if (audioEl && audioEl.ended) { cancelPending(); goTo(index + 1); }
 });
 
 narrationToggle.addEventListener('click', function(){
